@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PROTOCOL-9099: ГОСУДАРСТВЕННЫЙ МОНИТОРИНГ КВИИ РК</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --kaz-green: #00c853;
+      --kaz-cyan: #00e5ff;
+      --kaz-amber: #ffab00;
+      --kaz-red: #ff1744;
+      --kaz-blue: #2979ff;
+      --border-glow: rgba(0,200,83,0.3);
+      --text-dim: rgba(180,220,180,0.6);
+      --font-mono: 'JetBrains Mono', monospace;
+      --font-main: 'Rajdhani', sans-serif;
+    }
+
+    html, body {
+      background: #010d05;
+      color: #a0ffb0;
+      font-family: var(--font-main);
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .p9-scanlines {
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,255,80,0.012) 2px, rgba(0,255,80,0.012) 4px);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .p9-root {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ── HEADER ── */
+    .p9-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border-glow);
+      background: rgba(0,30,12,0.95);
+      flex-shrink: 0;
+    }
+
+    .p9-logo { display: flex; align-items: center; gap: 12px; }
+
+    .p9-badge {
+      width: 36px; height: 36px;
+      border: 2px solid var(--kaz-green);
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--font-mono); font-size: 11px; color: var(--kaz-green); font-weight: 600;
+      animation: badge-pulse 3s infinite;
+    }
+
+    @keyframes badge-pulse {
+      0%, 100% { box-shadow: 0 0 6px rgba(0,200,83,0.4); }
+      50%       { box-shadow: 0 0 14px rgba(0,200,83,0.8); }
+    }
+
+    .p9-title-block h1 {
+      font-family: var(--font-main); font-size: 18px; font-weight: 700;
+      color: #c8ffd8; letter-spacing: 0.12em; text-transform: uppercase; line-height: 1.1;
+    }
+
+    .p9-title-block p {
+      font-family: var(--font-mono); font-size: 10px; color: var(--text-dim);
+      letter-spacing: 0.08em; margin-top: 2px;
+    }
+
+    .p9-status-bar { display: flex; align-items: center; gap: 20px; font-family: var(--font-mono); font-size: 11px; }
+
+    .p9-status-item { display: flex; align-items: center; gap: 6px; color: var(--text-dim); }
+
+    .p9-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--kaz-green); animation: blink 1.4s infinite;
+    }
+    .p9-dot.amber { background: var(--kaz-amber); animation-delay: 0.5s; }
+    .p9-dot.red   { background: var(--kaz-red);   animation-delay: 0.2s; }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.3; }
+    }
+
+    .p9-clock { font-family: var(--font-mono); font-size: 14px; color: var(--kaz-cyan); letter-spacing: 0.06em; }
+
+    /* ── TICKER ── */
+    .p9-alert-ticker {
+      background: rgba(255,23,68,0.08);
+      border-top: 1px solid rgba(255,23,68,0.2);
+      border-bottom: 1px solid rgba(255,23,68,0.2);
+      padding: 6px 14px;
+      display: flex; align-items: center; gap: 10px;
+      overflow: hidden; flex-shrink: 0;
+    }
+
+    .p9-ticker-label {
+      font-family: var(--font-mono); font-size: 9px; color: var(--kaz-red);
+      letter-spacing: 0.1em; white-space: nowrap; font-weight: 600;
+    }
+
+    .p9-ticker-text {
+      font-family: var(--font-mono); font-size: 10px;
+      color: rgba(255,150,150,0.8); white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis;
+    }
+
+    /* ── BODY GRID ── */
+    .p9-body {
+      display: grid;
+      grid-template-columns: 220px 1fr 260px;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ── SIDEBAR ── */
+    .p9-sidebar {
+      border-right: 1px solid var(--border-glow);
+      padding: 16px 12px;
+      display: flex; flex-direction: column; gap: 12px;
+      overflow-y: auto;
+    }
+
+    .p9-section-label {
+      font-family: var(--font-mono); font-size: 9px; color: var(--text-dim);
+      letter-spacing: 0.15em; text-transform: uppercase;
+      margin-bottom: 6px; padding-left: 4px;
+      border-left: 2px solid rgba(0,200,83,0.4);
+    }
+
+    .p9-filter-btn {
+      display: flex; align-items: center; gap: 8px; width: 100%;
+      padding: 8px 10px;
+      background: transparent; border: 1px solid rgba(0,200,83,0.15); border-radius: 4px;
+      color: var(--text-dim); font-family: var(--font-main); font-size: 13px; font-weight: 500;
+      cursor: pointer; transition: all 0.15s; text-align: left;
+    }
+
+    .p9-filter-btn:hover, .p9-filter-btn.active {
+      background: rgba(0,200,83,0.1); border-color: var(--kaz-green); color: #d0ffd8;
+    }
+
+    .p9-mini-stat {
+      background: rgba(0,200,83,0.04);
+      border: 1px solid rgba(0,200,83,0.12);
+      border-radius: 4px; padding: 10px 12px;
+    }
+
+    .p9-mini-stat-label { font-family: var(--font-mono); font-size: 9px; color: var(--text-dim); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 4px; }
+    .p9-mini-stat-val   { font-family: var(--font-mono); font-size: 20px; font-weight: 600; color: var(--kaz-cyan); line-height: 1; }
+    .p9-mini-stat-val.green { color: var(--kaz-green); }
+    .p9-mini-stat-val.amber { color: var(--kaz-amber); }
+    .p9-mini-stat-val.red   { color: var(--kaz-red);   }
+    .p9-mini-stat-sub { font-family: var(--font-mono); font-size: 9px; color: var(--text-dim); margin-top: 4px; }
+
+    .p9-spark { display: flex; align-items: flex-end; gap: 2px; height: 28px; }
+    .p9-spark-bar { flex: 1; background: var(--kaz-green); border-radius: 1px; opacity: 0.5; transition: height 0.4s; min-width: 4px; }
+    .p9-spark-bar:last-child { opacity: 1; }
+
+    .p9-divider { border: none; border-top: 1px solid rgba(0,200,83,0.1); margin: 4px 0; }
+
+    /* ── MAIN ── */
+    .p9-main { overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 16px; }
+
+    .p9-search-bar {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 12px;
+      background: rgba(0,200,83,0.04);
+      border: 1px solid rgba(0,200,83,0.15); border-radius: 4px;
+      margin-bottom: 4px;
+    }
+
+    .p9-search-bar input {
+      background: transparent; border: none; outline: none;
+      color: #a0ffb0; font-family: var(--font-mono); font-size: 11px; flex: 1;
+    }
+
+    .p9-search-bar input::placeholder { color: var(--text-dim); }
+    .p9-search-icon { font-size: 14px; color: var(--text-dim); }
+
+    .p9-panel {
+      background: rgba(0,20,10,0.6);
+      border: 1px solid var(--border-glow); border-radius: 6px; overflow: hidden;
+    }
+
+    .p9-panel-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 14px; border-bottom: 1px solid rgba(0,200,83,0.15);
+      background: rgba(0,30,12,0.5);
+    }
+
+    .p9-panel-title { font-family: var(--font-mono); font-size: 10px; color: var(--kaz-green); letter-spacing: 0.12em; text-transform: uppercase; }
+
+    .p9-panel-badge {
+      font-family: var(--font-mono); font-size: 9px; padding: 2px 8px; border-radius: 2px;
+      background: rgba(0,200,83,0.15); color: var(--kaz-green); border: 1px solid rgba(0,200,83,0.3);
+    }
+
+    .p9-panel-badge.live {
+      background: rgba(255,23,68,0.12); color: var(--kaz-red); border-color: rgba(255,23,68,0.3);
+      animation: blink 1s infinite;
+    }
+
+    /* ── TABLE ── */
+    .p9-table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 11px; }
+
+    .p9-table th {
+      padding: 7px 14px; text-align: left; color: var(--text-dim);
+      font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase;
+      border-bottom: 1px solid rgba(0,200,83,0.1); font-weight: 400;
+    }
+
+    .p9-table td { padding: 9px 14px; border-bottom: 1px solid rgba(0,200,83,0.06); color: #90e8a0; vertical-align: middle; }
+    .p9-table tr:hover td { background: rgba(0,200,83,0.05); }
+    .p9-table tr:last-child td { border-bottom: none; }
+
+    .p9-status-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 2px 8px; border-radius: 3px;
+      font-size: 9px; letter-spacing: 0.06em; font-weight: 600; text-transform: uppercase;
+    }
+
+    .p9-status-pill.ok   { background: rgba(0,200,83,0.12);  color: #00c853; border: 1px solid rgba(0,200,83,0.3); }
+    .p9-status-pill.warn { background: rgba(255,171,0,0.12); color: #ffab00; border: 1px solid rgba(255,171,0,0.3); }
+    .p9-status-pill.crit { background: rgba(255,23,68,0.12);  color: #ff1744; border: 1px solid rgba(255,23,68,0.3); }
+
+    .p9-bar-row { display: flex; align-items: center; gap: 8px; }
+    .p9-bar-track { flex: 1; height: 4px; background: rgba(0,200,83,0.08); border-radius: 2px; overflow: hidden; }
+    .p9-bar-fill { height: 100%; border-radius: 2px; background: var(--kaz-green); transition: width 0.5s; }
+    .p9-bar-fill.amber { background: var(--kaz-amber); }
+    .p9-bar-fill.red   { background: var(--kaz-red);   }
+
+    /* ── PCAP GRID ── */
+    .p9-pcap-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 14px; }
+
+    .p9-pcap-card {
+      background: rgba(0,200,83,0.04);
+      border: 1px solid rgba(0,200,83,0.1); border-radius: 4px; padding: 10px 12px;
+    }
+
+    .p9-pcap-label { font-family: var(--font-mono); font-size: 9px; color: var(--text-dim); letter-spacing: 0.1em; text-transform: uppercase; }
+    .p9-pcap-val   { font-family: var(--font-mono); font-size: 17px; font-weight: 600; color: var(--kaz-cyan); margin-top: 4px; }
+    .p9-pcap-val.red   { color: var(--kaz-red);   }
+    .p9-pcap-val.amber { color: var(--kaz-amber); }
+
+    /* ── RIGHT PANEL ── */
+    .p9-right-panel {
+      border-left: 1px solid var(--border-glow);
+      padding: 16px 14px;
+      display: flex; flex-direction: column; gap: 14px;
+      overflow-y: auto;
+    }
+
+    .p9-threat-item {
+      display: flex; flex-direction: column; gap: 4px;
+      padding: 10px 12px;
+      border: 1px solid rgba(255,23,68,0.15); border-left: 3px solid var(--kaz-red);
+      border-radius: 4px; background: rgba(255,23,68,0.04);
+      animation: threat-slide 0.4s ease;
+    }
+
+    .p9-threat-item.warn {
+      border-color: rgba(255,171,0,0.15); border-left-color: var(--kaz-amber);
+      background: rgba(255,171,0,0.04);
+    }
+
+    @keyframes threat-slide {
+      from { opacity: 0; transform: translateX(8px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+
+    .p9-threat-ip   { font-family: var(--font-mono); font-size: 11px; color: #ffc0c0; font-weight: 600; }
+    .p9-threat-item.warn .p9-threat-ip { color: #ffe580; }
+    .p9-threat-type { font-size: 10px; color: var(--text-dim); font-family: var(--font-mono); }
+    .p9-threat-time { font-size: 9px; color: rgba(180,220,180,0.4); font-family: var(--font-mono); }
+
+    .p9-geo-item    { display: flex; align-items: center; gap: 10px; font-family: var(--font-mono); font-size: 11px; margin-bottom: 8px; }
+    .p9-geo-flag    { font-size: 16px; }
+    .p9-geo-name    { flex: 1; color: #90e8a0; }
+    .p9-geo-count   { color: var(--kaz-red); font-weight: 600; }
+    .p9-geo-bar-track { width: 60px; height: 3px; background: rgba(255,23,68,0.1); border-radius: 2px; }
+    .p9-geo-bar-fill  { height: 100%; background: var(--kaz-red); border-radius: 2px; }
+  </style>
+</head>
+<body>
+
+<div class="p9-scanlines"></div>
+
+<div class="p9-root">
+
+  <!-- HEADER -->
+  <header class="p9-header">
+    <div class="p9-logo">
+      <div class="p9-badge">P909</div>
+      <div class="p9-title-block">
+        <h1>protocol909 by Asylmurat // КВИИ РК</h1>
+        <p>ГОСУДАРСТВЕННЫЙ МОНИТОРИНГ КРИТИЧЕСКОЙ ИНФОРМАЦИОННОЙ ИНФРАСТРУКТУРЫ</p>
+      </div>
+    </div>
+    <div class="p9-status-bar">
+      <div class="p9-status-item"><div class="p9-dot"></div><span>СИСТЕМА АКТИВНА</span></div>
+      <div class="p9-status-item"><div class="p9-dot amber"></div><span>3 ТРЕВОГИ</span></div>
+      <div class="p9-status-item"><div class="p9-dot red"></div><span>1 КРИТИЧНО</span></div>
+      <div class="p9-clock" id="p9-clock">--:--:--</div>
+    </div>
+  </header>
+
+  <!-- TICKER -->
+  <div class="p9-alert-ticker">
+    <span class="p9-ticker-label">⚠ ТРЕВОГА</span>
+    <span class="p9-ticker-text">Обнаружен подозрительный трафик с 185.220.101.xx — DDoS-паттерн // Аномальный рост нагрузки: ЦОД МЦР (↑340%) // Попытка несанкционированного доступа к шлюзу ГБД // Сканирование портов от 91.121.0.0/16</span>
+  </div>
+
+  <!-- BODY -->
+  <div class="p9-body">
+
+    <!-- SIDEBAR -->
+    <aside class="p9-sidebar">
+      <div>
+        <div class="p9-section-label">Фильтр объектов</div>
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          <button class="p9-filter-btn active" onclick="filterNodes('all',this)"><div class="p9-dot"></div> Все объекты</button>
+          <button class="p9-filter-btn" onclick="filterNodes('ministry',this)"><div class="p9-dot" style="background:#2979ff"></div> Министерства</button>
+          <button class="p9-filter-btn" onclick="filterNodes('infra',this)"><div class="p9-dot amber"></div> Инфраструктура</button>
+          <button class="p9-filter-btn" onclick="filterNodes('finance',this)"><div class="p9-dot" style="background:#00e5ff"></div> Финансы</button>
+        </div>
+      </div>
+      <hr class="p9-divider">
+      <div>
+        <div class="p9-section-label">Метрики системы</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div class="p9-mini-stat">
+            <div class="p9-mini-stat-label">Всего узлов</div>
+            <div class="p9-mini-stat-val green">24</div>
+            <div class="p9-mini-stat-sub">под мониторингом</div>
+          </div>
+          <div class="p9-mini-stat">
+            <div class="p9-mini-stat-label">В сети</div>
+            <div class="p9-mini-stat-val green">21</div>
+            <div class="p9-mini-stat-sub">87.5% доступность</div>
+          </div>
+          <div class="p9-mini-stat">
+            <div class="p9-mini-stat-label">Инциденты (24ч)</div>
+            <div class="p9-mini-stat-val amber">14</div>
+            <div class="p9-mini-stat-sub">↑ 3 за последний час</div>
+          </div>
+          <div class="p9-mini-stat">
+            <div class="p9-mini-stat-label">Заблокировано</div>
+            <div class="p9-mini-stat-val red" id="stat-blocked">1,402</div>
+            <div class="p9-mini-stat-sub">атак сегодня</div>
+          </div>
+        </div>
+      </div>
+      <hr class="p9-divider">
+      <div>
+        <div class="p9-section-label">Трафик (1ч)</div>
+        <div class="p9-spark" id="spark-chart"></div>
+      </div>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="p9-main">
+      <div class="p9-search-bar">
+        <i class="ti ti-search p9-search-icon" aria-hidden="true"></i>
+        <input type="text" placeholder="Поиск узла, IP, маршрута..." id="node-search" oninput="filterTable(this.value)">
+        <span style="font-family:var(--font-mono);font-size:9px;color:var(--text-dim)">CTRL+R</span>
+      </div>
+
+      <div class="p9-panel">
+        <div class="p9-panel-header">
+          <span class="p9-panel-title">Статус узлов КВИИ РК</span>
+          <span class="p9-panel-badge live">● LIVE</span>
+        </div>
+        <table class="p9-table">
+          <thead>
+            <tr>
+              <th>Наименование узла</th>
+              <th>Маршрут</th>
+              <th>Отклик</th>
+              <th>Устойчивость</th>
+              <th>Статус</th>
+            </tr>
+          </thead>
+          <tbody id="nodes-body"></tbody>
+        </table>
+      </div>
+
+      <div class="p9-panel">
+        <div class="p9-panel-header">
+          <span class="p9-panel-title">Инспектор шлюзов — PCAP</span>
+          <span class="p9-panel-badge live">● ОНЛАЙН</span>
+        </div>
+        <div class="p9-pcap-grid">
+          <div class="p9-pcap-card">
+            <div class="p9-pcap-label">Входящий поток</div>
+            <div class="p9-pcap-val" id="pcap-in">342.4 Гбит/с</div>
+          </div>
+          <div class="p9-pcap-card">
+            <div class="p9-pcap-label">Пакетная нагрузка</div>
+            <div class="p9-pcap-val amber" id="pcap-pkt">84,500 пакет/с</div>
+          </div>
+          <div class="p9-pcap-card">
+            <div class="p9-pcap-label">Заблокировано атак</div>
+            <div class="p9-pcap-val red" id="pcap-block">1,402</div>
+          </div>
+          <div class="p9-pcap-card">
+            <div class="p9-pcap-label">Задержка (avg)</div>
+            <div class="p9-pcap-val" id="pcap-lat">12.4 мс</div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- RIGHT PANEL -->
+    <aside class="p9-right-panel">
+      <div>
+        <div class="p9-section-label">Оперативный канал / Угрозы</div>
+        <div id="threats-feed" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+      <hr class="p9-divider">
+      <div>
+        <div class="p9-section-label">Источники атак (топ)</div>
+        <div id="geo-feed" style="margin-top:8px;"></div>
+      </div>
+    </aside>
+
+  </div><!-- /p9-body -->
+</div><!-- /p9-root -->
+
+<script>
+  const nodes = [
+    {name:'МЦР — Центр обработки данных',      route:'10.0.1.1/mczr-astana',  ping:12, stability:99.8, status:'ok',   cat:'ministry'},
+    {name:'Министерство цифрового развития',    route:'10.1.0.1/mzd-gov',      ping:8,  stability:99.9, status:'ok',   cat:'ministry'},
+    {name:'Министерство внутренних дел',        route:'10.1.0.3/mvd-gov',      ping:14, stability:99.5, status:'ok',   cat:'ministry'},
+    {name:'МИД Республики Казахстан',           route:'10.1.0.5/mid-gov',      ping:11, stability:99.7, status:'ok',   cat:'ministry'},
+    {name:'Министерство финансов',              route:'10.1.0.7/minfin-gov',   ping:9,  stability:99.6, status:'ok',   cat:'finance'},
+    {name:'АО «КазМунайГаз» — ЦОД',            route:'10.2.0.1/kmg-infra',    ping:23, stability:96.1, status:'warn', cat:'infra'},
+    {name:'Нацбанк РК — Шлюз',                 route:'10.3.0.1/nbrk-gw',      ping:7,  stability:99.9, status:'ok',   cat:'finance'},
+    {name:'ЕНПФ — Пенсионный фонд',             route:'10.3.0.3/enpf-node',    ping:16, stability:98.4, status:'ok',   cat:'finance'},
+    {name:'KEGOC — Энергосистема',              route:'10.2.0.5/kegoc-pwr',    ping:31, stability:89.2, status:'crit', cat:'infra'},
+    {name:'КТЖ — Железные дороги',              route:'10.2.0.7/ktzh-infra',   ping:27, stability:93.5, status:'warn', cat:'infra'},
+    {name:'Министерство обороны',               route:'10.1.0.9/mod-gov',      ping:6,  stability:99.9, status:'ok',   cat:'ministry'},
+    {name:'Комитет нац. безопасности',          route:'10.1.0.11/knb-gov',     ping:5,  stability:99.9, status:'ok',   cat:'ministry'},
+  ];
+
+  const threats = [
+    {ip:'185.220.101.47', type:'DDoS / SYN Flood',       time:'00:03 назад', sev:'crit'},
+    {ip:'91.121.0.254',   type:'Port Scan / Брутфорс',   time:'00:07 назад', sev:'warn'},
+    {ip:'45.33.32.156',   type:'Инъекция SQL',            time:'00:12 назад', sev:'crit'},
+    {ip:'5.188.210.2',    type:'Фишинговый пакет',        time:'00:18 назад', sev:'warn'},
+    {ip:'195.54.160.11',  type:'Аномальный DNS-запрос',   time:'00:24 назад', sev:'warn'},
+  ];
+
+  const geoThreats = [
+    {flag:'🇷🇺', name:'Россия',      count:341, pct:85},
+    {flag:'🇨🇳', name:'Китай',       count:198, pct:49},
+    {flag:'🇩🇪', name:'Германия',    count:87,  pct:22},
+    {flag:'🇺🇸', name:'США',         count:64,  pct:16},
+    {flag:'🇳🇱', name:'Нидерланды',  count:43,  pct:11},
+  ];
+
+  let activeFilter = 'all';
+  let activeSearch = '';
+  let blockedCount = 1402;
+
+  const pillLabel = {ok:'В СЕТИ', warn:'ДЕГРАД.', crit:'КРИТИЧНО'};
+
+  function renderNodes() {
+    const tbody = document.getElementById('nodes-body');
+    tbody.innerHTML = '';
+    nodes
+      .filter(n => (activeFilter === 'all' || n.cat === activeFilter))
+      .filter(n => !activeSearch || n.name.toLowerCase().includes(activeSearch.toLowerCase()) || n.route.includes(activeSearch))
+      .forEach(n => {
+        const stabColor = n.stability > 98 ? 'var(--kaz-green)' : n.stability > 92 ? 'var(--kaz-amber)' : 'var(--kaz-red)';
+        const fillClass = n.stability > 98 ? '' : n.stability > 92 ? 'amber' : 'red';
+        const pingColor = n.ping < 15 ? 'var(--kaz-green)' : n.ping < 25 ? 'var(--kaz-amber)' : 'var(--kaz-red)';
+        const dot = `<span style="width:5px;height:5px;border-radius:50%;background:currentColor;display:inline-block"></span>`;
+        tbody.innerHTML += `<tr>
+          <td style="font-family:var(--font-main);font-size:12px;font-weight:600">${n.name}</td>
+          <td style="color:var(--text-dim);font-size:10px">${n.route}</td>
+          <td style="color:${pingColor}">${n.ping} мс</td>
+          <td>
+            <div class="p9-bar-row">
+              <div class="p9-bar-track"><div class="p9-bar-fill ${fillClass}" style="width:${n.stability}%"></div></div>
+              <span style="font-size:10px;color:${stabColor};min-width:36px;text-align:right">${n.stability}%</span>
+            </div>
+          </td>
+          <td><span class="p9-status-pill ${n.status}">${dot}${pillLabel[n.status]}</span></td>
+        </tr>`;
+      });
+  }
+
+  function filterNodes(cat, btn) {
+    activeFilter = cat;
+    document.querySelectorAll('.p9-filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderNodes();
+  }
+
+  function filterTable(val) {
+    activeSearch = val;
+    renderNodes();
+  }
+
+  function renderThreats() {
+    document.getElementById('threats-feed').innerHTML = threats.map(t => `
+      <div class="p9-threat-item ${t.sev === 'warn' ? 'warn' : ''}">
+        <div class="p9-threat-ip">${t.ip}</div>
+        <div class="p9-threat-type">${t.type}</div>
+        <div class="p9-threat-time">${t.time}</div>
+      </div>`).join('');
+  }
+
+  function renderGeo() {
+    document.getElementById('geo-feed').innerHTML = geoThreats.map(g => `
+      <div class="p9-geo-item">
+        <span class="p9-geo-flag">${g.flag}</span>
+        <span class="p9-geo-name">${g.name}</span>
+        <div class="p9-geo-bar-track"><div class="p9-geo-bar-fill" style="width:${g.pct}%"></div></div>
+        <span class="p9-geo-count">${g.count}</span>
+      </div>`).join('');
+  }
+
+  function renderSpark() {
+    const vals = [18,22,31,19,28,45,38,52,41,60,55,48,62,71,58,67,84,72,90,85];
+    const max = Math.max(...vals);
+    document.getElementById('spark-chart').innerHTML =
+      vals.map(v => `<div class="p9-spark-bar" style="height:${Math.round(v/max*100)}%"></div>`).join('');
+  }
+
+  function updateClock() {
+    document.getElementById('p9-clock').textContent =
+      new Date().toLocaleTimeString('ru-RU', {hour12:false}) + ' AST';
+  }
+
+  function updateLive() {
+    blockedCount += Math.floor(Math.random() * 3);
+    const pkt  = 84000 + Math.floor(Math.random() * 2000);
+    const inR  = (340 + Math.random() * 8).toFixed(1);
+    const lat  = (10  + Math.random() * 6).toFixed(1);
+    document.getElementById('pcap-in').textContent    = inR + ' Гбит/с';
+    document.getElementById('pcap-pkt').textContent   = pkt.toLocaleString('ru') + ' пакет/с';
+    document.getElementById('pcap-block').textContent = blockedCount.toLocaleString('ru');
+    document.getElementById('pcap-lat').textContent   = lat + ' мс';
+    document.getElementById('stat-blocked').textContent = blockedCount.toLocaleString('ru');
+  }
+
+  function randomSpark() {
+    const vals = Array.from({length:20}, () => Math.floor(20 + Math.random() * 80));
+    const max  = Math.max(...vals);
+    document.querySelectorAll('.p9-spark-bar').forEach((el, i) => {
+      el.style.height = Math.round(vals[i] / max * 100) + '%';
+    });
+  }
+
+  // init
+  renderNodes();
+  renderThreats();
+  renderGeo();
+  renderSpark();
+  updateClock();
+
+  setInterval(updateClock,  1000);
+  setInterval(updateLive,   2000);
+  setInterval(randomSpark,  3000);
+</script>
+</body>
+</html>
